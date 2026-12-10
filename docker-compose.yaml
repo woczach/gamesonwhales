@@ -1,4 +1,14 @@
 services:
+  steam-library:
+    # Compose creates volumes only for services that use them. This one just
+    # mounts the games volume once and exits, so `docker compose up -d` also
+    # creates `steam-library` (Wolf mounts it into every Steam container).
+    image: alpine:3.21
+    entrypoint: ["/bin/true"]
+    restart: "no"
+    volumes:
+      - steam-library:/library
+
   nvidia-driver:
     # One-shot helper that fills the shared driver volume. Compose creates the
     # volume itself; docker copies the image's /usr/nvidia into it on create.
@@ -97,3 +107,7 @@ volumes:
     # Fixed name (not prefixed by the compose project), because Wolf passes it
     # to the app containers it creates via NVIDIA_DRIVER_VOLUME_NAME.
     name: nvidia-driver-vol
+  steam-library:
+    # Games for the Steam app. Wolf mounts it by name over
+    # /home/retro/.local/share/Steam/steamapps in every Steam container.
+    name: steam-library

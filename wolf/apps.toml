@@ -52,13 +52,11 @@ nofile = 10240
 # native games picking the software device.
 # RUN_GAMESCOPE=1: use gamescope for proper fullscreen 3440x1440 handling.
 env_extra = [ "PROTON_LOG=1", "PROTON_USE_XALIA=0", "VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json", "RUN_GAMESCOPE=1", "STEAM_STARTUP_FLAGS= " ]
-# No host mounts: Steam runs with its own home inside the container state
-# (/etc/wolf/<client-id>/Steam), independent of any Steam installed on the
-# host. Nothing from the host's ~/.local/share is visible to it.
-#
-# To reuse a games library that lives on the host, mount only that directory
-# (never the whole Steam home) and add it in Steam as a second library folder:
-#   mounts = [ "/home/p/games:/home/retro/games:rw" ]
+# Steam's home (login, config, Proton prefixes) stays per client under
+# /etc/wolf/<client-id>/Steam. Games live in the named volume `steam-library`,
+# mounted over the default library path so every client sees the same games
+# without adding a library folder by hand.
+mounts = [ "steam-library:/home/retro/.local/share/Steam/steamapps:rw" ]
 
 [[app]]
 title = "Firefox"

@@ -52,13 +52,28 @@ docker build -t gow/bambustudio:2.9.2   wolf/bambu
 
 ## Apps
 
-| Tile | Image | Host mounts |
+| Tile | Image | Mounts |
 |---|---|---|
-| Steam | `games-on-whales/steam:fedora` | none (own home under `/etc/wolf/<client-id>/Steam`) |
+| Steam | `games-on-whales/steam:fedora` | volume `steam-library` over `steamapps` (games shared by all clients; login/config stay per client under `/etc/wolf/<client-id>/Steam`) |
 | Firefox | `games-on-whales/firefox:fedora` | none |
 | VLC | `gow/vlc:3.0.24` | `~/remote` read-only |
 | FreeCAD | `gow/freecad:26.3` | `~/git` read-write |
 | Bambu Studio | `gow/bambustudio:2.9.2` | `~/git` read-write, host network |
+
+## Volumes
+
+| Volume | Contents | Created by |
+|---|---|---|
+| `nvidia-driver-vol` | NVIDIA userspace for the running driver | `nvidia-driver` service (`--profile init`) |
+| `steam-library` | games, `appmanifest_*.acf`, Proton prefixes of the Steam app | `steam-library` helper service on `up` |
+
+Games live in the Docker volume, not in the container home:
+
+```bash
+docker volume inspect steam-library          # where it is on disk
+docker run --rm -v steam-library:/lib:ro -v /tmp:/bk alpine \
+  tar czf /bk/steam-library.tgz -C /lib .     # backup
+```
 
 ## Wolf2
 

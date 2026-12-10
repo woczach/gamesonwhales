@@ -288,6 +288,10 @@ bg1Fx37QR5PKePESqDZdME34msH+Lf4fKEE/ijGDE9BxJ7A=
 # Profiles (generated from apps.toml)
 #=============================================================================
 
+#=============================================================================
+# Profiles (generated from apps.toml)
+#=============================================================================
+
 [[profiles]]
 id = "moonlight-profile-id"
 
@@ -302,7 +306,7 @@ name = "WolfSteam"
 image = "ghcr.io/games-on-whales/steam:fedora"
 devices = []
 ports = []
-mounts = []
+mounts = [ "steam-library:/home/retro/.local/share/Steam/steamapps:rw" ]
 env = [
     "RUN_SWAY=1",
     "GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia*",
