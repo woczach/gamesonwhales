@@ -1,10 +1,5 @@
-# Rollback / snapshot material. These contain full copies of /etc/wolf
-# (several GB of client app state) and are host-specific, so they stay out of
-# git. Only the instructions are tracked.
-/backups/*
-!/backups/ROLLBACK.md
-
-# Per-build backups of the installed config (timestamped copies)
+# Snapshots and rollback material (copies of /etc/wolf, several GB)
+/backups/
 /wolf/backups/
 
 # Wolf crash dumps
