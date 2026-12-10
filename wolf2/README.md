@@ -50,9 +50,9 @@ survive regeneration — re-running it is safe.
 ## Rebuilding / installing
 
 ```bash
-cd /home/p/gow/wolf2
+cd /home/p/git/gow/wolf2
 ./generate_config.py --install
-cd /home/p/gow && docker compose restart wolf2
+cd /home/p/git/gow && docker compose restart wolf2
 ```
 
 ## Windows client side (one-time)
@@ -75,10 +75,10 @@ In the **VLC Moonlight instance**:
 
 ## Rollback
 
-See `/home/p/gow/backups/ROLLBACK.md`. Short version:
+See `/home/p/git/gow/backups/ROLLBACK.md`. Short version:
 
 ```bash
-cd /home/p/gow && docker compose stop wolf2
+cd /home/p/git/gow && docker compose stop wolf2
 ```
 
 or remove the `wolf2` service from `docker-compose.yaml` (restore the backup

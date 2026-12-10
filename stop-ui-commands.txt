@@ -51,7 +51,7 @@ Expected: get-default = multi-user.target, no Plasma/KWin processes.
 4. KEEP WOLF RUNNING
 --------------------
     sudo systemctl enable --now docker
-    cd /home/p/gow && docker compose up -d
+    cd /home/p/git/gow && docker compose up -d
     docker ps
 
 Wolf uses restart: unless-stopped, so after a reboot Docker starts it
@@ -86,7 +86,7 @@ NOTES
 - Keep sshd, docker, networking and systemd-logind enabled.
 - Host PipeWire can stay; Wolf uses its embedded PulseAudio.
 - Stopping KDE frees the GPU/DRM master. To restart Wolf cleanly afterwards:
-      cd /home/p/gow && docker compose restart wolf
+      cd /home/p/git/gow && docker compose restart wolf
   This also stops any current Wolf app sessions.
 - If you only want to stop the current Wolf Steam/FreeCAD app, do it from
   Moonlight or `docker stop WolfSteam_6732433061335788351`; it is not host UI.

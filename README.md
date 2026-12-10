@@ -41,8 +41,8 @@ Prerequisites:
   `/home/p/remote`, `/home/p/.local/share/Steam`
 
 ```bash
-git clone git@github.com:woczach/gamesonwhales.git /home/p/gow
-cd /home/p/gow
+git clone git@github.com:woczach/gamesonwhales.git /home/p/git/gow
+cd /home/p/git/gow
 ./bootstrap.sh                 # ~15 min on a cold cache (AppImage images)
 ```
 

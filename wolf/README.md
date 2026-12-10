@@ -17,7 +17,7 @@ The old file is kept in `backups/config.toml.original`.
 Add, remove or change an app in `apps.toml`, then:
 
 ```bash
-cd /home/p/gow/wolf
+cd /home/p/git/gow/wolf
 ./build.py --install --restart
 ```
 
@@ -115,7 +115,7 @@ official FreeCAD 26.3 AppImage (extracted at build time, so FUSE is not needed
 at runtime). Rebuild it with:
 
 ```bash
-cd /home/p/gow/wolf/freecad
+cd /home/p/git/gow/wolf/freecad
 docker build -t gow/freecad:26.3 .
 ```
 
@@ -138,7 +138,7 @@ AppImage does not bundle it (Bambu Studio uses it for the login/cloud views).
 Rebuild it with:
 
 ```bash
-cd /home/p/gow/wolf/bambu
+cd /home/p/git/gow/wolf/bambu
 docker build -t gow/bambustudio:2.9.2 .
 ```
 
@@ -185,7 +185,7 @@ makes VLC fail with `VLC could not decode the format "h264"`.
 Rebuild it with:
 
 ```bash
-cd /home/p/gow/wolf/vlc
+cd /home/p/git/gow/wolf/vlc
 docker build -t gow/vlc:3.0.24 .
 ```
 
@@ -211,7 +211,7 @@ NV_VERSION=$(cat /sys/module/nvidia/version)
 curl -fsSL https://raw.githubusercontent.com/games-on-whales/gow/master/images/nvidia-driver/Dockerfile \
   | docker build -t gow/nvidia-driver:latest -f - --build-arg NV_VERSION="$NV_VERSION" .
 
-cd /home/p/gow
+cd /home/p/git/gow
 docker compose -f docker-compose.yaml down
 docker volume rm nvidia-driver-vol
 docker volume create nvidia-driver-vol
@@ -251,7 +251,7 @@ VLC). Details, ports table and rollback: `../wolf2/README.md` and
 
 - Restore the previous config: copy a file from `backups/` to
   `/etc/wolf/cfg/config.toml` (or `cp` it in with a helper container) and
-  `docker compose -f /home/p/gow/docker-compose.yaml restart wolf`.
+  `docker compose -f /home/p/git/gow/docker-compose.yaml restart wolf`.
 - `backtrace.*.dump` files in `/etc/wolf/cfg` are crash dumps, safe to delete.
 - `bind: Address already in use` in the Wolf logs means a second Wolf instance
   is running (or a stale one holds ports 47984/47989/48010/47999). Stop it

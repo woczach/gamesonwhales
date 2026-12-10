@@ -2,7 +2,7 @@
 #
 # Fresh-host install of the two-Wolf Moonlight stack.
 #
-# Run this after cloning the repo to /home/p/gow on a freshly installed host.
+# Run this after cloning the repo to /home/p/git/gow on a freshly installed host.
 # It is idempotent: safe to re-run, and it never deletes client app state.
 #
 #   ./bootstrap.sh                 # full install + start

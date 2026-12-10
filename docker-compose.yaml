@@ -36,7 +36,7 @@ services:
     # that would disambiguate), and two windows on one PC then collide with
     # "EVP_DecryptFinal_ex failed". One Wolf per window avoids the fallback.
     #
-    # Dedicated to the VLC window (see /home/p/gow/wolf2/). Pair from the
+    # Dedicated to the VLC window (see /home/p/git/gow/wolf2/). Pair from the
     # Windows client against http://<host-ip>:47990/pin/#... and add the host
     # as <host-ip>:47990 in Moonlight.
     image: ghcr.io/games-on-whales/wolf:sha-f545ac9
