@@ -298,11 +298,7 @@ name = "WolfSteam"
 image = "ghcr.io/games-on-whales/steam:fedora"
 devices = []
 ports = []
-mounts = [
-    "/home/p/.local/share:/home/retro/.local/share:rw",
-    "/home/p/gow/wolf/steam-libraryfolders.vdf:/home/retro/.local/share/Steam/steamapps/libraryfolders.vdf:rw",
-    "/home/p/gow/wolf/steam-libraryfolders.vdf:/home/retro/.local/share/Steam/config/libraryfolders.vdf:rw",
-]
+mounts = []
 env = [
     "RUN_SWAY=1",
     "GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia*",

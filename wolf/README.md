@@ -84,28 +84,23 @@ under `profile-data/user/...`. It has been moved to the location Wolf uses for
 direct launches (`/etc/wolf/<client-id>/<app title>`) so the apps keep their
 data.
 
-## Shared host Steam library
+## Steam home (isolated from the host)
 
-The Steam app mounts the host Steam installation read-write:
+The Steam app has **no host mounts**. Steam keeps everything in its container
+home, persisted under `/etc/wolf/<client-id>/Steam` (Steam root, Proton
+prefixes, account settings, saves). The host Steam installation is not visible
+to it, so the two can never fight over the same prefix or `steam.pid`.
 
-```
-/home/p/.local/share/Steam  ->  /home/retro/.local/share/Steam
-```
+That means the games library starts empty after a fresh pair. Two options:
 
-`steam-libraryfolders.vdf` is mounted over the container's
-`steamapps/libraryfolders.vdf` (and `config/libraryfolders.vdf`) so the library
-path is the container path instead of the host path. Games, Proton prefixes and
-account settings are the same files as on the host.
+- let Steam download into the container home (it lives on the root
+  filesystem under `/etc/wolf/`), or
+- mount a **games-only** directory, never the old Steam home, and add it in
+  Steam as a second library folder:
 
-**Close Steam on the host before launching the Steam app in Moonlight.** Both
-would use the same Steam prefix/account, which is not supported and can cause
-conflicts or logouts. If Steam in the container says it is already running,
-make sure no host `steam` process is left and remove a stale
-`/home/p/.local/share/Steam/steam.pid`.
-
-To undo, remove the `mounts = [...]` block from the Steam app in `apps.toml`,
-then run `./build.py --install --restart`. The container's previous Steam home
-(under `/etc/wolf/6732433061335788351/Steam`) is only hidden, not deleted.
+  ```toml
+  mounts = [ "/home/p/games:/home/retro/games:rw" ]
+  ```
 
 Steam starts in **desktop mode**, not Big Picture. This is controlled by
 `STEAM_STARTUP_FLAGS= ` (a single space) in the Steam app's `env_extra`: the

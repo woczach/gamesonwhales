@@ -52,15 +52,13 @@ nofile = 10240
 # native games picking the software device.
 # RUN_GAMESCOPE=1: use gamescope for proper fullscreen 3440x1440 handling.
 env_extra = [ "PROTON_LOG=1", "PROTON_USE_XALIA=0", "VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json", "RUN_GAMESCOPE=1", "STEAM_STARTUP_FLAGS= " ]
-mounts = [
-    # Share all host XDG data: the Steam root, Larian/BG3 mods and saves,
-    # and any other native game data stored under ~/.local/share.
-    "/home/p/.local/share:/home/retro/.local/share:rw",
-    # The host libraryfolders.vdf points at /home/p/...; give the container its own
-    # copy pointing at the mounted path instead of editing the host file.
-    "/home/p/gow/wolf/steam-libraryfolders.vdf:/home/retro/.local/share/Steam/steamapps/libraryfolders.vdf:rw",
-    "/home/p/gow/wolf/steam-libraryfolders.vdf:/home/retro/.local/share/Steam/config/libraryfolders.vdf:rw",
-]
+# No host mounts: Steam runs with its own home inside the container state
+# (/etc/wolf/<client-id>/Steam), independent of any Steam installed on the
+# host. Nothing from the host's ~/.local/share is visible to it.
+#
+# To reuse a games library that lives on the host, mount only that directory
+# (never the whole Steam home) and add it in Steam as a second library folder:
+#   mounts = [ "/home/p/games:/home/retro/games:rw" ]
 
 [[app]]
 title = "Firefox"

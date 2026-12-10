@@ -21,6 +21,7 @@ same client IP (detail and the exact mechanism: [`wolf2/README.md`](wolf2/README
 | `wolf/` | wolf1 config source: `apps.toml`, `base.toml`, `build.py`, icons, custom images |
 | `wolf2/` | wolf2 config generator (`generate_config.py`) and its README |
 | `stop-ui-commands.txt` | how to run the host headless (stop KDE, keep Wolf) |
+| `host/strip-desktop.sh` | remove the host desktop/GUI/host-gaming stack (headless server) |
 | `backups/` | rollback material, **not tracked**: only `ROLLBACK.md` is in git |
 
 Sub-documents: [`wolf/README.md`](wolf/README.md) (config model, per-app notes,
@@ -111,7 +112,9 @@ Client **certificates** in the configs are the Moonlight clients' public certs
   (recipe in `wolf/README.md`). `bootstrap.sh` warns when the versions differ.
 - **Vulkan encoders are stripped** by `build.py` (`libgstvulkan` crashes);
   Wolf must log `Using h264 encoder: nvcodec`.
-- **Steam prefix is shared** with the host Steam: close host Steam before
-  launching the Steam app, and never launch two apps from one Moonlight window.
+- **Steam is isolated**: the app has no host mounts, so it never shares a
+  prefix with a host Steam. Games live in the container home under
+  `/etc/wolf/<client-id>/Steam`. Never launch two apps from one Moonlight
+  window.
 - **Wolf rewrites `config.toml`** (formatting only) when it starts; re-running
   `build.py` normalises it again. That is expected, not a conflict.
