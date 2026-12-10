@@ -1,0 +1,110 @@
+# =============================================================================
+# Apps shown in Moonlight's main menu.
+#
+# This is the only file you normally edit. After a change run:
+#     ./build.py --install --restart
+#
+# Each [[app]] block becomes one tile in Moonlight.
+# Fields:
+#   title      required, shown in Moonlight. Also names the app's home folder,
+#              so renaming it gives that app a fresh home (don't do it casually).
+#   image      required, docker image
+#   name       required, docker container name prefix (must be unique)
+#   icon       icon URL or path (https://..., or relative to /etc/wolf)
+#   caps       "minimal" | "elevated" | "unconfined"  (see build.py CAPS)
+#   nofile     optional, open-file limit (needs caps = "unconfined")
+#   env_extra  optional, extra environment variables
+#   mounts     optional, extra docker mounts
+#   network    optional, docker network mode (e.g. "host" for LAN discovery)
+#   note       optional, comment emitted above the app in config.toml
+# =============================================================================
+
+profile_id = "moonlight-profile-id"
+profile_name = ""            # not shown in Moonlight, can be left empty
+include_test_ball = false    # no diagnostic "Test ball" tile
+
+[defaults]
+start_virtual_compositor = true
+# Sway can abort if it attaches to a freshly created virtual display before the
+# parent compositor has finished initialising (wl_drm assertion). 2s is enough
+# on this machine; lower it only if you have tested the result.
+startup_delay = 0
+env = [
+    "RUN_SWAY=1",
+    "GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia*",
+]
+
+# --- Browsers / desktop ------------------------------------------------------
+
+[[app]]
+title = "Steam"
+name = "WolfSteam"
+image = "ghcr.io/games-on-whales/steam:fedora"
+icon = "icons/steam.png"
+caps = "unconfined"
+nofile = 10240
+# The image defaults to STEAM_STARTUP_FLAGS="-bigpicture". The value must be
+# non-empty (the script uses ${VAR:-default}), so a single space is used to
+# launch the normal desktop client instead.
+# PROTON_USE_XALIA=0: Proton's Xalia accessibility helper crashes on Enshrouded
+# (free(): invalid pointer); the game itself starts fine without it.
+# VK_ICD_FILENAMES: only expose the NVIDIA Vulkan device; hiding llvmpipe avoids
+# native games picking the software device.
+# RUN_GAMESCOPE=1: use gamescope for proper fullscreen 3440x1440 handling.
+env_extra = [ "PROTON_LOG=1", "PROTON_USE_XALIA=0", "VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json", "RUN_GAMESCOPE=1", "STEAM_STARTUP_FLAGS= " ]
+mounts = [
+    # Share all host XDG data: the Steam root, Larian/BG3 mods and saves,
+    # and any other native game data stored under ~/.local/share.
+    "/home/p/.local/share:/home/retro/.local/share:rw",
+    # The host libraryfolders.vdf points at /home/p/...; give the container its own
+    # copy pointing at the mounted path instead of editing the host file.
+    "/home/p/gow/wolf/steam-libraryfolders.vdf:/home/retro/.local/share/Steam/steamapps/libraryfolders.vdf:rw",
+    "/home/p/gow/wolf/steam-libraryfolders.vdf:/home/retro/.local/share/Steam/config/libraryfolders.vdf:rw",
+]
+
+[[app]]
+title = "Firefox"
+name = "WolfFirefox"
+image = "ghcr.io/games-on-whales/firefox:fedora"
+icon = "https://games-on-whales.github.io/wildlife/apps/firefox/assets/icon.png"
+caps = "minimal"
+env_extra = [ "MOZ_ENABLE_WAYLAND=1" ]
+
+# --- Media ------------------------------------------------------------------
+
+[[app]]
+title = "VLC"
+name = "WolfVLC"
+image = "gow/vlc:3.0.24"
+icon = "icons/vlc.png"
+caps = "minimal"
+note = "VLC media player; host ~/remote is mounted read-only at ~/remote"
+mounts = [ "/home/p/remote:/home/retro/remote:ro" ]
+
+# --- CAD --------------------------------------------------------------------
+
+[[app]]
+title = "FreeCAD"
+name = "WolfFreeCAD"
+image = "gow/freecad:26.3"
+icon = "icons/freecad.png"
+caps = "elevated"
+note = "FreeCAD 26.3 AppImage; host ~/git is mounted at ~/git"
+mounts = [ "/home/p/git:/home/retro/git:rw" ]
+
+# --- 3D printing ------------------------------------------------------------
+
+[[app]]
+title = "Bambu Studio"
+name = "WolfBambu"
+image = "gow/bambustudio:2.9.2"
+icon = "icons/bambu.png"
+# GTK loads some icons through glycin, which spawns a bwrap sandbox. Docker's
+# default seccomp profile blocks the user/mount namespaces bwrap needs, and GTK
+# aborts with a gtkiconhelper assertion. Unconfined (the same preset Steam uses)
+# lets the sandboxed loader run.
+caps = "unconfined"
+# Host networking lets Bambu Studio discover printers over SSDP/mDNS on the LAN.
+network = "host"
+note = "Bambu Studio 2.9.2 AppImage; host ~/git is mounted at ~/git"
+mounts = [ "/home/p/git:/home/retro/git:rw" ]

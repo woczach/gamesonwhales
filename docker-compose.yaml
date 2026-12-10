@@ -1,0 +1,77 @@
+services:
+  wolf:
+    # Pinned test build for games-on-whales/wolf#567: fixes the duplicated
+    # wl_drm global that makes Sway abort on NVIDIA (gst-wayland-display#77).
+    # Switch back to ghcr.io/games-on-whales/wolf:stable once it includes the fix.
+    image: ghcr.io/games-on-whales/wolf:sha-f545ac9
+    environment:
+      - NVIDIA_DRIVER_VOLUME_NAME=nvidia-driver-vol
+    volumes:
+      - /etc/wolf/:/etc/wolf:rw
+      - /var/run/docker.sock:/var/run/docker.sock:rw
+      - /dev/:/dev/:rw
+      - /run/udev:/run/udev:rw
+      - nvidia-driver-vol:/usr/nvidia:rw
+    devices:
+      - /dev/dri
+      - /dev/uinput
+      - /dev/uhid
+      - /dev/nvidia-uvm
+      - /dev/nvidia-uvm-tools
+      - /dev/nvidia-caps/nvidia-cap1
+      - /dev/nvidia-caps/nvidia-cap2
+      - /dev/nvidiactl
+      - /dev/nvidia0
+      - /dev/nvidia-modeset
+    device_cgroup_rules:
+      - 'c 13:* rmw'
+    network_mode: host
+    restart: unless-stopped
+
+  wolf2:
+    # Second Wolf instance for a second Moonlight window on the SAME client
+    # machine. One Wolf cannot stream two sessions from one client IP: it
+    # matches control connections by client IP as a fallback (Wolf advertises
+    # GfeVersion 3.23, so Moonlight clients ignore the per-session ENET secret
+    # that would disambiguate), and two windows on one PC then collide with
+    # "EVP_DecryptFinal_ex failed". One Wolf per window avoids the fallback.
+    #
+    # Dedicated to the VLC window (see /home/p/gow/wolf2/). Pair from the
+    # Windows client against http://<host-ip>:47990/pin/#... and add the host
+    # as <host-ip>:47990 in Moonlight.
+    image: ghcr.io/games-on-whales/wolf:sha-f545ac9
+    environment:
+      - NVIDIA_DRIVER_VOLUME_NAME=nvidia-driver-vol
+      - HOST_APPS_STATE_FOLDER=/etc/wolf2
+      - WOLF_CFG_FOLDER=/etc/wolf2/cfg
+      - WOLF_HTTP_PORT=47990
+      - WOLF_HTTPS_PORT=47985
+      - WOLF_CONTROL_PORT=48000
+      - WOLF_RTSP_SETUP_PORT=48011
+      - WOLF_VIDEO_PING_PORT=48120
+      - WOLF_AUDIO_PING_PORT=48220
+    volumes:
+      - /etc/wolf2/:/etc/wolf2:rw
+      - /var/run/docker.sock:/var/run/docker.sock:rw
+      - /dev/:/dev/:rw
+      - /run/udev:/run/udev:rw
+      - nvidia-driver-vol:/usr/nvidia:rw
+    devices:
+      - /dev/dri
+      - /dev/uinput
+      - /dev/uhid
+      - /dev/nvidia-uvm
+      - /dev/nvidia-uvm-tools
+      - /dev/nvidia-caps/nvidia-cap1
+      - /dev/nvidia-caps/nvidia-cap2
+      - /dev/nvidiactl
+      - /dev/nvidia0
+      - /dev/nvidia-modeset
+    device_cgroup_rules:
+      - 'c 13:* rmw'
+    network_mode: host
+    restart: unless-stopped
+
+volumes:
+  nvidia-driver-vol:
+    external: true

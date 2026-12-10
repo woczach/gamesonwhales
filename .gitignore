@@ -1,0 +1,15 @@
+# Rollback / snapshot material. These contain full copies of /etc/wolf
+# (several GB of client app state) and are host-specific, so they stay out of
+# git. Only the instructions are tracked.
+/backups/*
+!/backups/ROLLBACK.md
+
+# Per-build backups of the installed config (timestamped copies)
+/wolf/backups/
+
+# Wolf crash dumps
+*.dump
+
+# Python
+__pycache__/
+*.py[cod]

@@ -1,0 +1,476 @@
+config_version = 8
+hostname = 'Wolf'
+uuid = 'fd916aea-250e-4caa-b5f0-5d46bf03fd3a'
+
+[gstreamer.audio]
+default_audio_params = 'queue max-size-buffers=3 leaky=downstream ! audiorate ! audioconvert'
+default_opus_encoder = 'opusenc bitrate={bitrate} bitrate-type=cbr frame-size={packet_duration} bandwidth=fullband audio-type=restricted-lowdelay max-payload-size=1400'
+default_sink = '''queue ! rtpmoonlightpay_audio name=moonlight_pay packet_duration={packet_duration} encrypt={encrypt} aes_key="{aes_key}" aes_iv="{aes_iv}" !
+appsink name=wolf_udp_sink'''
+default_source = 'interpipesrc name=interpipesrc_{}_audio listen-to={session_id}_audio is-live=true stream-sync=restart-ts max-bytes=0 max-buffers=3 block=false'
+
+[gstreamer.video]
+default_sink = '''queue ! rtpmoonlightpay_video name=moonlight_pay payload_size={payload_size} fec_percentage={fec_percentage} min_required_fec_packets={min_required_fec_packets} !
+appsink sync=false max-buffers=1 drop=true name=wolf_udp_sink
+'''
+default_source = 'interpipesrc name=interpipesrc_{}_video listen-to={session_id}_video is-live=true stream-sync=restart-ts max-bytes=0 max-buffers=1 leaky-type=downstream'
+
+    [gstreamer.video.defaults.nvcodec]
+    video_params = '''cudaupload !
+cudaconvertscale add-borders=true !
+video/x-raw(memory:CUDAMemory), width={width}, height={height}, chroma-site={color_range}, format=NV12, colorimetry={color_space}, pixel-aspect-ratio=1/1'''
+    video_params_zero_copy = '''cudaupload !
+cudaconvertscale add-borders=true !
+video/x-raw(memory:CUDAMemory),format=NV12, width={width}, height={height}, pixel-aspect-ratio=1/1
+'''
+
+    [gstreamer.video.defaults.qsv]
+    video_params = '''videoconvertscale !
+video/x-raw, chroma-site={color_range}, width={width}, height={height}, format=NV12,
+colorimetry={color_space}, pixel-aspect-ratio=1/1'''
+    video_params_zero_copy = '''vapostproc add-borders=true !
+video/x-raw(memory:VAMemory), format=NV12, width={width}, height={height}, pixel-aspect-ratio=1/1'''
+
+    [gstreamer.video.defaults.va]
+    video_params = '''vapostproc add-borders=true !
+video/x-raw, chroma-site={color_range}, width={width}, height={height}, format=NV12,
+colorimetry={color_space}, pixel-aspect-ratio=1/1'''
+    video_params_zero_copy = '''vapostproc add-borders=true !
+video/x-raw(memory:VAMemory), format=NV12, width={width}, height={height}, pixel-aspect-ratio=1/1'''
+
+    [[gstreamer.video.av1_encoders]]
+    check_elements = [ 'nvav1enc', 'cudaconvertscale', 'cudaupload' ]
+    encoder_pipeline = '''nvav1enc gop-size=-1 bitrate={bitrate} vbv-buffer-size={vbv_buffer_size} rc-mode=cbr zerolatency=true preset=p1 tune=ultra-low-latency multi-pass=two-pass-quarter !
+av1parse !
+video/x-av1, stream-format=obu-stream, alignment=frame, profile=main'''
+    plugin_name = 'nvcodec'
+
+    [[gstreamer.video.av1_encoders]]
+    check_elements = [ 'vaav1enc', 'vapostproc' ]
+    encoder_pipeline = '''vaav1enc ref-frames=1 bitrate={bitrate} cpb-size={vbv_buffer_size} key-int-max=1024 rate-control=cbr min-qp=20 target-usage=6 !
+av1parse !
+video/x-av1, stream-format=obu-stream, alignment=frame, profile=main'''
+    plugin_name = 'va'
+
+    [[gstreamer.video.av1_encoders]]
+    check_elements = [ 'vaav1lpenc', 'vapostproc' ]
+    encoder_pipeline = '''vaav1lpenc ref-frames=1 bitrate={bitrate} cpb-size={vbv_buffer_size} key-int-max=1024 rate-control=cbr min-qp=20 target-usage=6 !
+av1parse !
+video/x-av1, stream-format=obu-stream, alignment=frame, profile=main'''
+    plugin_name = 'va'
+
+    [[gstreamer.video.av1_encoders]]
+    check_elements = [ 'qsvav1enc', 'vapostproc' ]
+    encoder_pipeline = '''qsvav1enc gop-size=0 ref-frames=1 bitrate={bitrate} rate-control=cbr low-latency=1 target-usage=6 !
+av1parse !
+video/x-av1, stream-format=obu-stream, alignment=frame, profile=main'''
+    plugin_name = 'qsv'
+
+    [[gstreamer.video.av1_encoders]]
+    check_elements = [ 'av1enc' ]
+    encoder_pipeline = '''av1enc usage-profile=realtime end-usage=vbr target-bitrate={bitrate} !
+av1parse !
+video/x-av1, stream-format=obu-stream, alignment=frame, profile=main'''
+    plugin_name = 'aom'
+    video_params = '''videoconvertscale !
+videorate !
+video/x-raw, width={width}, height={height}, framerate={fps}/1, format=I420,
+chroma-site={color_range}, colorimetry={color_space}'''
+    video_params_zero_copy = '''videoconvertscale !
+videorate !
+video/x-raw, width={width}, height={height}, framerate={fps}/1, format=I420,
+chroma-site={color_range}, colorimetry={color_space}'''
+
+    [[gstreamer.video.h264_encoders]]
+    check_elements = [ 'nvh264enc', 'cudaconvertscale', 'cudaupload' ]
+    encoder_pipeline = '''nvh264enc preset=low-latency-hq zerolatency=true gop-size=0 rc-mode=cbr-ld-hq bitrate={bitrate} vbv-buffer-size={vbv_buffer_size} aud=false !
+h264parse !
+video/x-h264, profile=main, stream-format=byte-stream'''
+    plugin_name = 'nvcodec'
+
+    [[gstreamer.video.h264_encoders]]
+    check_elements = [ 'vah264enc', 'vapostproc' ]
+    encoder_pipeline = '''vah264enc aud=false b-frames=0 ref-frames=1 num-slices={slices_per_frame} bitrate={bitrate} cpb-size={vbv_buffer_size} min-qp=20 key-int-max=1024 rate-control=cbr target-usage=6 !
+h264parse !
+video/x-h264, profile=main, stream-format=byte-stream'''
+    plugin_name = 'va'
+
+    [[gstreamer.video.h264_encoders]]
+    check_elements = [ 'vah264lpenc', 'vapostproc' ]
+    encoder_pipeline = '''vah264lpenc aud=false b-frames=0 ref-frames=1 num-slices={slices_per_frame} bitrate={bitrate} cpb-size={vbv_buffer_size} min-qp=20 key-int-max=1024 rate-control=cbr target-usage=6 !
+h264parse !
+video/x-h264, profile=main, stream-format=byte-stream'''
+    plugin_name = 'va'
+
+    [[gstreamer.video.h264_encoders]]
+    check_elements = [ 'qsvh264enc', 'vapostproc' ]
+    encoder_pipeline = '''qsvh264enc b-frames=0 gop-size=0 idr-interval=1 ref-frames=1 bitrate={bitrate} rate-control=cbr target-usage=6  !
+h264parse !
+video/x-h264, profile=main, stream-format=byte-stream'''
+    plugin_name = 'qsv'
+
+    [[gstreamer.video.h264_encoders]]
+    check_elements = [ 'x264enc' ]
+    encoder_pipeline = '''x264enc pass=qual tune=zerolatency speed-preset=superfast b-adapt=false bframes=0 ref=1
+sliced-threads=true threads={slices_per_frame} option-string="slices={slices_per_frame}:keyint=infinite:open-gop=0"
+b-adapt=false bitrate={bitrate} aud=false !
+video/x-h264, profile=high, stream-format=byte-stream'''
+    plugin_name = 'x264'
+
+    [[gstreamer.video.hevc_encoders]]
+    check_elements = [ 'nvh265enc', 'cudaconvertscale', 'cudaupload' ]
+    encoder_pipeline = '''nvh265enc gop-size=-1 bitrate={bitrate} vbv-buffer-size={vbv_buffer_size} aud=false rc-mode=cbr zerolatency=true preset=p1 tune=ultra-low-latency multi-pass=two-pass-quarter !
+h265parse !
+video/x-h265, profile=main, stream-format=byte-stream'''
+    plugin_name = 'nvcodec'
+
+    [[gstreamer.video.hevc_encoders]]
+    check_elements = [ 'vah265enc', 'vapostproc' ]
+    encoder_pipeline = '''vah265enc aud=false b-frames=0 ref-frames=1 num-slices={slices_per_frame} bitrate={bitrate} cpb-size={vbv_buffer_size} min-qp=20 key-int-max=1024 rate-control=cbr target-usage=6 !
+h265parse !
+video/x-h265, profile=main, stream-format=byte-stream'''
+    plugin_name = 'va'
+
+    [[gstreamer.video.hevc_encoders]]
+    check_elements = [ 'qsvh265enc', 'vapostproc' ]
+    encoder_pipeline = '''qsvh265enc b-frames=0 gop-size=0 idr-interval=1 ref-frames=1 bitrate={bitrate} rate-control=cbr low-latency=1 target-usage=6 !
+h265parse !
+video/x-h265, profile=main, stream-format=byte-stream'''
+    plugin_name = 'qsv'
+
+    [[gstreamer.video.hevc_encoders]]
+    check_elements = [ 'vah265lpenc', 'vapostproc' ]
+    encoder_pipeline = '''vah265lpenc aud=false b-frames=0 ref-frames=1 num-slices={slices_per_frame} bitrate={bitrate} cpb-size={vbv_buffer_size} min-qp=20 key-int-max=1024 rate-control=cbr target-usage=6 !
+h265parse !
+video/x-h265, profile=main, stream-format=byte-stream'''
+    plugin_name = 'va'
+
+    [[gstreamer.video.hevc_encoders]]
+    check_elements = [ 'x265enc' ]
+    encoder_pipeline = '''x265enc tune=zerolatency speed-preset=superfast bitrate={bitrate}
+option-string="info=0:keyint=-1:qp=28:repeat-headers=1:slices={slices_per_frame}:aud=0:annexb=1:log-level=3:open-gop=0:bframes=0:intra-refresh=0" !
+video/x-h265, profile=main, stream-format=byte-stream'''
+    plugin_name = 'x265'
+    video_params = '''videoconvertscale !
+videorate !
+video/x-raw, width={width}, height={height}, framerate={fps}/1, format=I420,
+chroma-site={color_range}, colorimetry={color_space}'''
+    video_params_zero_copy = '''videoconvertscale !
+videorate !
+video/x-raw, width={width}, height={height}, framerate={fps}/1, format=I420,
+chroma-site={color_range}, colorimetry={color_space}'''
+
+[[paired_clients]]
+app_state_folder = '6732433061335788351'
+client_cert = '''-----BEGIN CERTIFICATE-----
+MIICvzCCAaegAwIBAgIBADANBgkqhkiG9w0BAQsFADAjMSEwHwYDVQQDDBhOVklE
+SUEgR2FtZVN0cmVhbSBDbGllbnQwHhcNMjYwNTE2MTUzMzAwWhcNNDYwNTExMTUz
+MzAwWjAjMSEwHwYDVQQDDBhOVklESUEgR2FtZVN0cmVhbSBDbGllbnQwggEiMA0G
+CSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQCUJXh3u0TmjxavdtXyRjEqoPU/Nvo4
+HKaSxRFPJvfqIaBpEtu31HUyE5yvQs2YzL9Ondc5u1hniZcpDDtVdqxYCFbn5O27
+PsE5WAEzN2K8JpolaqgwXAZgq7B9ajq5gkjgdK+kZqeSPQCWYrfqMnZIJJd0/dLW
+f2GNfjUUVPwMRC9M9WDIzZ8CcZyinyoUDQAHVBcg5TffRnvfXsxGD917Uz3Ac7Pp
+qJHxtktFu2z1dq5lWNmQ1HqzuGlnWvmIWertIv4F7UhTAmZC8CUWTXU1rElCo1qd
+3qmcKkrb9E5g6/GZ7Hep8sPMSMugrV/Qks8W1gpYk7Mlvs2pTsZtOTlrAgMBAAEw
+DQYJKoZIhvcNAQELBQADggEBAFXoc3ijS/dSaUYvFsXnWM5OHuF/eifwSMCdS8r1
+bq5hDIMwplMdxAim+zoNOpd9QeoCTMSCv5BrCeN9IoWm+5V5CcbxqVCJJLJN9Z4z
+3G4gkWOD9PB+yOnS5pDqaP/AIj8yieUnhoYFR2Dcdu/srrzrTx2ez3+HeqhEjCc+
+FuUgkKk/qBs2jNlbFGcT04ERq14R+N8CB0t8jjUFA7xkGW2wkftbHstdGl0mxQTh
+HiTS6Nh85lN3I5sxA0dYLab1qGlA6HjtSujOVKDg+5IkKrRkTmCFcYq6tiP14uGi
+lyQmL3zzbcWoZbcDurhq/cVgnL1okKYwhMXZFknsVdL855k=
+-----END CERTIFICATE-----
+'''
+
+    [paired_clients.settings]
+    controllers_override = []
+    h_scroll_acceleration = 1.0
+    motion_controller_override = 'AUTO'
+    mouse_acceleration = 1.0
+    run_gid = 1000
+    run_uid = 1000
+    v_scroll_acceleration = 1.0
+
+[[paired_clients]]
+app_state_folder = '7319221043829427208'
+client_cert = '''-----BEGIN CERTIFICATE-----
+MIICxjCCAa6gAwIBAgIIbbsOktlg/8MwDQYJKoZIhvcNAQELBQAwIzEhMB8GA1UE
+AwwYTlZJRElBIEdhbWVTdHJlYW0gQ2xpZW50MB4XDTI2MDcwNDA5MjkxNFoXDTQ2
+MDcwNDA5MjkxNFowIzEhMB8GA1UEAwwYTlZJRElBIEdhbWVTdHJlYW0gQ2xpZW50
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsE6ba+23Ac0rOpHayTCw
+UF/w/DWDUJa3dVMNae7JA1cqu7CAUmlVCEI80E+kIxsHZszkXupJ8KBMaBZ8Tbd/
+3UzQy55lL4IJQtAGcne8g+tKOZXVldAhLDjI918OjCjFR6ybbGSwmdI3GhAWLobv
+x9v6ShSyO28+Iw0SaQl/jhTA5fKU9QePX7uLzFYCzvb+pCFsaA576fNJEzw4kSTg
+H4JkdFM9BRal8sjyBYYgUtBTkfvfKHTEErWwTW1+1RbCE+qysDgLtWVKibCcPGfw
+OESeCwVkRORbyhg4OYi+cFybiXDZ9k9BuD55DwWJJn94T1KI+thxv9TbmtYyixPe
+VwIDAQABMA0GCSqGSIb3DQEBCwUAA4IBAQCQHxwn0P9SFvcxzV0ep1I5c1g3sKyM
+AAE5VWxHkvv9Vwog0yPRLbw6+OX9ycuOEE3sWd+DAO7WnEmRTDke0+bGguIxAcPT
+vRiqgWrr8lrNa5NqMzUxgQF6rcrgQA+ZKIqWcAYGlcHNsKOfVwBlVLhXlPhKpYZ9
+iqdBgM3RVF7qZqFitU6eAuF73rf/ulTw2m3uhAuTT5dTU/HEcjp9pQzpFKMdfqts
+ejEVJT3ii6FBJJhk2nSwpKE4qXMUCqCwraghPZNlX5d8zbirewx8rVSkTfdEmVOF
+/LOwLnbfN0IrP6xbCcHdKsVGkJSadbkgxG5U4wHe43uUJsnMasXMvWWJ
+-----END CERTIFICATE-----
+'''
+
+    [paired_clients.settings]
+    controllers_override = []
+    h_scroll_acceleration = 1.0
+    motion_controller_override = 'AUTO'
+    mouse_acceleration = 1.0
+    run_gid = 1000
+    run_uid = 1000
+    v_scroll_acceleration = 1.0
+
+[[paired_clients]]
+app_state_folder = '14743213091392938512'
+client_cert = '''-----BEGIN CERTIFICATE-----
+MIICvzCCAaegAwIBAgIBADANBgkqhkiG9w0BAQsFADAjMSEwHwYDVQQDDBhOVklE
+SUEgR2FtZVN0cmVhbSBDbGllbnQwHhcNMjYxMjA4MTMxMTQ2WhcNNDYxMjAzMTMx
+MTQ2WjAjMSEwHwYDVQQDDBhOVklESUEgR2FtZVN0cmVhbSBDbGllbnQwggEiMA0G
+CSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQCS4w3G5SKXbNkTpG6dmw5NJQj4+A5V
+iWTqrY9PoT8Io0DIlbVJZA9kfvNcTxP7DCPJ4Cc2TwsHEdN0jE4L9urgbDZ1OIER
++8bYScd4TC/9tjln4Rayjuz5XziGqWZT6CA4slSJgc8uGLStJN/sEMMZ+hGWuOO0
+4EFe/lMTQkZ7HbqjDX/ekImxmYyI1TmKAQfiusEihHMMRjneGkxfkkA7q8bSlrSv
+/StN1MEaGsz9L3OB8w3RVGybxy0IfrKDZTUCn7rJl+x+XC1+KkXDMFYsTSY8laKf
+9P6AVjxmBe55rH4CR4gjXsuktU8zUm7fwm0v7JdwxzPBTLAv7k+fY6XzAgMBAAEw
+DQYJKoZIhvcNAQELBQADggEBAHQoMzpL9/SYAmdQjbO0QuUIgV7Uo8rLhKPwa2Rq
+Rg7T+uBfZ52NtJXjYV48pM+0Y+aRjF4GBX/xsgh2fyBCU49xxdWgaANg8NE1sKr5
+F738KYZM8EP7U1m8RZLSKt31KvXio2a3NTQN55wk9W4BzVBTTfph+BAoRou7V+EC
+MwjE42O2ndBom9v9LYOI2N7s6TRBObJiqBrvSRcT60maPSqWHPV1MB89yTOl9TsA
+TAPXyp4LS/KXYM3pCEBMFurdzMtKphS2JlBW+Y8ZRW67so6xySd0YRpw9tyO2HFP
+I1chJoS7n5XbUW7L1EhZLekCvwEydULZvpHCmi7K+K2NSy8=
+-----END CERTIFICATE-----
+'''
+
+    [paired_clients.settings]
+    controllers_override = []
+    h_scroll_acceleration = 1.0
+    motion_controller_override = 'AUTO'
+    mouse_acceleration = 1.0
+    run_gid = 1000
+    run_uid = 1000
+    v_scroll_acceleration = 1.0
+
+[[paired_clients]]
+app_state_folder = '10020817368515074925'
+client_cert = '''-----BEGIN CERTIFICATE-----
+MIICvzCCAaegAwIBAgIBADANBgkqhkiG9w0BAQsFADAjMSEwHwYDVQQDDBhOVklE
+SUEgR2FtZVN0cmVhbSBDbGllbnQwHhcNMjYxMjA4MTMxNDI5WhcNNDYxMjAzMTMx
+NDI5WjAjMSEwHwYDVQQDDBhOVklESUEgR2FtZVN0cmVhbSBDbGllbnQwggEiMA0G
+CSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQCdkSv8kVAK3MnkIAlMrIbEbgG261aZ
+heQsBoHz6sp8mNs3NU9DC70SbnODGBmZC4NP3j95550PUCM6OBIZDWY486hrgSkh
+OdN5nKaqg8TxXwOOan6HI4rCTL4tqM0/CYgK415bVy8VTucPu/LObdFtFleaW7wN
+h6iLn7rumCsBGhFvLieeTZkafU0v5QeXnwkbIL5c1PXYZVUNngT50eWcm97LZFxD
+mxJwD8r4wRyKl5aBBmE9cTuMmWNriR6ePUGRdixmc+O3py+41xcYiWL3ubvTSPtN
+2bMu4psOFVv/ksuJL14rtmEKozrMefOzULwiIWL/8jtZ62wkyKYIqNiDAgMBAAEw
+DQYJKoZIhvcNAQELBQADggEBAG0Yuz6JidWZrsDToSpAV+Bgyc8vzZvKA7K0PimG
+eehcc43KNdMTHIDuXwu7qtuu9XHVwESEYz4zKIroYpxb7Ysg4mcx09OfObq8G3YE
+LKgDrWCwzpQzAOpfpFPzfPjNWtrE1wA92D69KcdPd//ANkTpMlFLwfjsSP5Z25b2
+SpSG0KJ7jqDa8RvklR5ZHXU+LOVzFBfzROwdACcTg/sEJMHpbMz6a/25CyQT96za
+YqQEKw6DfdOOrq8HDTsJtqrTJDPEBlaFzhWKYtuaOhPrI1Jw9l425TEkUn/nozO9
+bg1Fx37QR5PKePESqDZdME34msH+Lf4fKEE/ijGDE9BxJ7A=
+-----END CERTIFICATE-----
+'''
+
+    [paired_clients.settings]
+    controllers_override = []
+    h_scroll_acceleration = 1.0
+    motion_controller_override = 'AUTO'
+    mouse_acceleration = 1.0
+    run_gid = 1000
+    run_uid = 1000
+    v_scroll_acceleration = 1.0
+
+#=============================================================================
+# Profiles (generated from apps.toml)
+#=============================================================================
+
+[[profiles]]
+id = "moonlight-profile-id"
+
+[[profiles.apps]]
+title = "Steam"
+icon_png_path = "icons/steam.png"
+start_virtual_compositor = true
+
+[profiles.apps.runner]
+type = "docker"
+name = "WolfSteam"
+image = "ghcr.io/games-on-whales/steam:fedora"
+devices = []
+ports = []
+mounts = [
+    "/home/p/.local/share:/home/retro/.local/share:rw",
+    "/home/p/gow/wolf/steam-libraryfolders.vdf:/home/retro/.local/share/Steam/steamapps/libraryfolders.vdf:rw",
+    "/home/p/gow/wolf/steam-libraryfolders.vdf:/home/retro/.local/share/Steam/config/libraryfolders.vdf:rw",
+]
+env = [
+    "RUN_SWAY=1",
+    "GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia*",
+    "PROTON_LOG=1",
+    "PROTON_USE_XALIA=0",
+    "VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json",
+    "RUN_GAMESCOPE=1",
+    "STEAM_STARTUP_FLAGS= ",
+]
+base_create_json = '''{
+  "HostConfig": {
+    "IpcMode": "host",
+    "Privileged": false,
+    "CapAdd": [
+      "SYS_ADMIN",
+      "SYS_NICE",
+      "SYS_PTRACE",
+      "NET_RAW",
+      "MKNOD",
+      "NET_ADMIN"
+    ],
+    "DeviceCgroupRules": [
+      "c 13:* rmw",
+      "c 244:* rmw"
+    ],
+    "SecurityOpt": [
+      "seccomp=unconfined",
+      "apparmor=unconfined"
+    ],
+    "Ulimits": [
+      {
+        "Name": "nofile",
+        "Hard": 10240,
+        "Soft": 10240
+      }
+    ]
+  }
+}'''
+
+[[profiles.apps]]
+title = "Firefox"
+icon_png_path = "https://games-on-whales.github.io/wildlife/apps/firefox/assets/icon.png"
+start_virtual_compositor = true
+
+[profiles.apps.runner]
+type = "docker"
+name = "WolfFirefox"
+image = "ghcr.io/games-on-whales/firefox:fedora"
+devices = []
+ports = []
+mounts = []
+env = [
+    "RUN_SWAY=1",
+    "GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia*",
+    "MOZ_ENABLE_WAYLAND=1",
+]
+base_create_json = '''{
+  "HostConfig": {
+    "IpcMode": "host",
+    "Privileged": false,
+    "CapAdd": [
+      "NET_RAW",
+      "MKNOD",
+      "NET_ADMIN"
+    ],
+    "DeviceCgroupRules": [
+      "c 13:* rmw",
+      "c 244:* rmw"
+    ]
+  }
+}'''
+
+# VLC media player; host ~/remote is mounted read-only at ~/remote
+[[profiles.apps]]
+title = "VLC"
+icon_png_path = "icons/vlc.png"
+start_virtual_compositor = true
+
+[profiles.apps.runner]
+type = "docker"
+name = "WolfVLC"
+image = "gow/vlc:3.0.24"
+devices = []
+ports = []
+mounts = [ "/home/p/remote:/home/retro/remote:ro" ]
+env = [ "RUN_SWAY=1", "GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia*" ]
+base_create_json = '''{
+  "HostConfig": {
+    "IpcMode": "host",
+    "Privileged": false,
+    "CapAdd": [
+      "NET_RAW",
+      "MKNOD",
+      "NET_ADMIN"
+    ],
+    "DeviceCgroupRules": [
+      "c 13:* rmw",
+      "c 244:* rmw"
+    ]
+  }
+}'''
+
+# FreeCAD 26.3 AppImage; host ~/git is mounted at ~/git
+[[profiles.apps]]
+title = "FreeCAD"
+icon_png_path = "icons/freecad.png"
+start_virtual_compositor = true
+
+[profiles.apps.runner]
+type = "docker"
+name = "WolfFreeCAD"
+image = "gow/freecad:26.3"
+devices = []
+ports = []
+mounts = [ "/home/p/git:/home/retro/git:rw" ]
+env = [ "RUN_SWAY=1", "GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia*" ]
+base_create_json = '''{
+  "HostConfig": {
+    "IpcMode": "host",
+    "Privileged": false,
+    "CapAdd": [
+      "NET_RAW",
+      "MKNOD",
+      "NET_ADMIN",
+      "SYS_ADMIN",
+      "SYS_NICE"
+    ],
+    "DeviceCgroupRules": [
+      "c 13:* rmw",
+      "c 244:* rmw"
+    ]
+  }
+}'''
+
+# Bambu Studio 2.9.2 AppImage; host ~/git is mounted at ~/git
+[[profiles.apps]]
+title = "Bambu Studio"
+icon_png_path = "icons/bambu.png"
+start_virtual_compositor = true
+
+[profiles.apps.runner]
+type = "docker"
+name = "WolfBambu"
+image = "gow/bambustudio:2.9.2"
+devices = []
+ports = []
+mounts = [ "/home/p/git:/home/retro/git:rw" ]
+env = [ "RUN_SWAY=1", "GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia*" ]
+base_create_json = '''{
+  "HostConfig": {
+    "IpcMode": "host",
+    "Privileged": false,
+    "CapAdd": [
+      "SYS_ADMIN",
+      "SYS_NICE",
+      "SYS_PTRACE",
+      "NET_RAW",
+      "MKNOD",
+      "NET_ADMIN"
+    ],
+    "DeviceCgroupRules": [
+      "c 13:* rmw",
+      "c 244:* rmw"
+    ],
+    "SecurityOpt": [
+      "seccomp=unconfined",
+      "apparmor=unconfined"
+    ],
+    "NetworkMode": "host"
+  }
+}'''
