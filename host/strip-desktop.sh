@@ -86,6 +86,9 @@ done
 
 log "Transaction preview (pacman -Rs)"
 pacman -Rs --print "${installed[@]}" | sed 's/^/  /'
+echo
+echo "  note: systemd-resolvconf (DNS) is marked explicit before the real run,"
+echo "        so it is kept even though netctl is going away."
 
 if [ "$DRY_RUN" = 1 ]; then
   echo
