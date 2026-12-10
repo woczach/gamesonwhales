@@ -1,4 +1,24 @@
 services:
+  nvidia-driver:
+    # One-shot helper that fills the shared driver volume. Compose creates the
+    # volume itself; docker copies the image's /usr/nvidia into it on create.
+    #
+    #   NV_VERSION=$(cat /sys/module/nvidia/version) \
+    #     docker compose --profile init run --rm --build nvidia-driver
+    #
+    # Re-run after a host driver update: docker volume rm nvidia-driver-vol,
+    # then the same command, then `docker compose up -d`.
+    profiles: ["init"]
+    build:
+      context: ./nvidia
+      args:
+        NV_VERSION: ${NV_VERSION:-}
+    image: gow/nvidia-driver:${NV_VERSION:-latest}
+    entrypoint: ["/bin/sh"]
+    command: ["-c", "true"]
+    volumes:
+      - nvidia-driver-vol:/usr/nvidia:rw
+
   wolf:
     # Pinned test build for games-on-whales/wolf#567: fixes the duplicated
     # wl_drm global that makes Sway abort on NVIDIA (gst-wayland-display#77).
@@ -74,4 +94,6 @@ services:
 
 volumes:
   nvidia-driver-vol:
-    external: true
+    # Fixed name (not prefixed by the compose project), because Wolf passes it
+    # to the app containers it creates via NVIDIA_DRIVER_VOLUME_NAME.
+    name: nvidia-driver-vol

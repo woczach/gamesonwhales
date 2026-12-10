@@ -20,6 +20,13 @@ Wolf configs and the builders that generate them, and the custom app images.
 ## Generate and install
 
 ```bash
+# once per host (and after a driver update): fill the shared driver volume
+NV_VERSION=$(cat /sys/module/nvidia/version) \
+  docker compose --profile init run --rm --build nvidia-driver
+
+# start the stack
+docker compose up -d
+
 # wolf1: merge base.toml + apps.toml, validate, install, restart
 cd wolf && ./build.py --install --restart
 
