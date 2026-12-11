@@ -1,13 +1,15 @@
 services:
   steam-library:
     # Compose creates volumes only for services that use them. This one just
-    # mounts the games volume once and exits, so `docker compose up -d` also
-    # creates `steam-library` (Wolf mounts it into every Steam container).
+    # mounts the games volume and the Steam-home volume once and exits, so
+    # `docker compose up -d` also creates both (Wolf mounts them into Steam
+    # containers).
     image: alpine:3.21
     entrypoint: ["/bin/true"]
     restart: "no"
     volumes:
       - steam-library:/library
+      - steam-home:/steam-home
 
   nvidia-driver:
     # One-shot helper that fills the shared driver volume. Compose creates the
@@ -59,16 +61,14 @@ services:
     restart: unless-stopped
 
   wolf2:
-    # Second Wolf instance for a second Moonlight window on the SAME client
-    # machine. One Wolf cannot stream two sessions from one client IP: it
-    # matches control connections by client IP as a fallback (Wolf advertises
-    # GfeVersion 3.23, so Moonlight clients ignore the per-session ENET secret
-    # that would disambiguate), and two windows on one PC then collide with
-    # "EVP_DecryptFinal_ex failed". One Wolf per window avoids the fallback.
+    # Second Wolf instance: the "media" host (VLC, YouTube, Firefox). One Wolf
+    # per Moonlight host — the same reason as the original two-window setup:
+    # Wolf falls back to matching clients by IP and two streams from one client
+    # IP collide ("EVP_DecryptFinal_ex failed"), so each instance serves one
+    # Moonlight host with its own port set.
     #
-    # Dedicated to the VLC window (see /home/p/git/gow/wolf2/). Pair from the
-    # Windows client against http://<host-ip>:47990/pin/#... and add the host
-    # as <host-ip>:47990 in Moonlight.
+    # Pair from Moonlight against http://<host-ip>:47990/pin/#... and add the
+    # host as <host-ip>:47990.
     image: ghcr.io/games-on-whales/wolf:sha-f545ac9
     environment:
       - NVIDIA_DRIVER_VOLUME_NAME=nvidia-driver-vol
@@ -102,6 +102,44 @@ services:
     network_mode: host
     restart: unless-stopped
 
+  wolf3:
+    # Third Wolf instance: the "utilities" host (FreeCAD, Bambu Studio).
+    # Same one-Wolf-per-host rule as wolf2 — each instance serves one
+    # Moonlight host with its own port set. Pair from Moonlight against
+    # http://<host-ip>:47991/pin/#... and add the host as <host-ip>:47991.
+    image: ghcr.io/games-on-whales/wolf:sha-f545ac9
+    environment:
+      - NVIDIA_DRIVER_VOLUME_NAME=nvidia-driver-vol
+      - HOST_APPS_STATE_FOLDER=/etc/wolf3
+      - WOLF_CFG_FOLDER=/etc/wolf3/cfg
+      - WOLF_HTTP_PORT=47991
+      - WOLF_HTTPS_PORT=47986
+      - WOLF_CONTROL_PORT=48001
+      - WOLF_RTSP_SETUP_PORT=48012
+      - WOLF_VIDEO_PING_PORT=48121
+      - WOLF_AUDIO_PING_PORT=48222
+    volumes:
+      - /etc/wolf3/:/etc/wolf3:rw
+      - /var/run/docker.sock:/var/run/docker.sock:rw
+      - /dev/:/dev/:rw
+      - /run/udev:/run/udev:rw
+      - nvidia-driver-vol:/usr/nvidia:rw
+    devices:
+      - /dev/dri
+      - /dev/uinput
+      - /dev/uhid
+      - /dev/nvidia-uvm
+      - /dev/nvidia-uvm-tools
+      - /dev/nvidia-caps/nvidia-cap1
+      - /dev/nvidia-caps/nvidia-cap2
+      - /dev/nvidiactl
+      - /dev/nvidia0
+      - /dev/nvidia-modeset
+    device_cgroup_rules:
+      - 'c 13:* rmw'
+    network_mode: host
+    restart: unless-stopped
+
 volumes:
   nvidia-driver-vol:
     # Fixed name (not prefixed by the compose project), because Wolf passes it
@@ -111,3 +149,9 @@ volumes:
     # Games for the Steam app. Wolf mounts it by name over
     # /home/retro/.local/share/Steam/steamapps in every Steam container.
     name: steam-library
+  steam-home:
+    # Whole Steam home (login, config, Proton prefixes' siblings, native game
+    # saves). /etc/wolf/profile-data/user/WolfSteam is a symlink to this
+    # volume's data dir, so the shared Steam lobby home lives entirely in a
+    # Docker volume instead of the Wolf state tree.
+    name: steam-home
