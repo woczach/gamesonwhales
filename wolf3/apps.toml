@@ -1,0 +1,91 @@
+# =============================================================================
+# Apps for the wolf3 instance — Moonlight host "utilities" (CAD + 3D printing).
+#
+# This is the only file you normally edit. After a change run:
+#     ./build.py --install --restart
+#
+# Each [[app]] block becomes one tile in Moonlight (unless moonlight = false)
+# and one app in the Wolf UI profile below (unless shared = false).
+# Fields:
+#   title      required, shown in Moonlight. Also names the app's home folder,
+#              so renaming it gives that app a fresh home (don't do it casually).
+#   image      required, docker image
+#   name       required, docker container name prefix (must be unique ACROSS
+#              all wolf instances — they share the docker socket)
+#   icon       icon URL or path (https://..., or relative to the instance's
+#              state folder /etc/wolf3)
+#   caps       "minimal" | "elevated" | "unconfined"  (see build.py CAPS)
+#   nofile     optional, open-file limit (needs caps = "unconfined")
+#   env_extra  optional, extra environment variables
+#   mounts     optional, extra docker mounts
+#   network    optional, docker network mode (e.g. "host" for LAN discovery)
+#   moonlight  optional, false keeps the app out of the Moonlight tile list
+#   shared     optional, false keeps the app out of the Wolf UI profile
+#   note       optional, comment emitted above the app in config.toml
+# =============================================================================
+
+profile_id = "moonlight-profile-id"
+profile_name = ""            # not shown in Moonlight, can be left empty
+include_test_ball = false    # no diagnostic "Test ball" tile
+
+# Second profile, shown inside Wolf UI (the only Moonlight tile). Apps launched
+# from Wolf UI run privately with "Start", or as a multi-user lobby with
+# "Coop": the lobby keeps running after clients leave, so any client can open
+# Wolf UI and join the same running session.
+shared_profile_id = "user"
+shared_profile_name = "Shared"
+
+[defaults]
+start_virtual_compositor = true
+startup_delay = 0
+env = [
+    "RUN_SWAY=1",
+    "GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia*",
+]
+
+# --- Launcher ----------------------------------------------------------------
+
+# Wolf UI is the launcher/lobby browser. It is the only Moonlight tile:
+# everything else is started from inside Wolf UI (Start = private,
+# Coop = shared lobby that any client can join).
+[[app]]
+title = "Wolf UI"
+name = "Wolf3UI"
+image = "gow/wolf-ui:main"
+icon = "https://raw.githubusercontent.com/games-on-whales/wolf-ui/refs/heads/main/src/Icons/wolf_ui_icon.png"
+caps = "elevated"
+env_extra = [ "WOLF_SOCKET_PATH=/var/run/wolf/wolf.sock", "WOLF_UI_AUTOUPDATE=False", "LOGLEVEL=INFO" ]
+mounts = [ "/var/run/wolf/wolf.sock:/var/run/wolf/wolf.sock" ]
+# Moonlight tile only; don't offer Wolf UI from inside Wolf UI.
+shared = false
+note = "Launcher & lobby browser; start apps with Coop so any client can join"
+
+# --- CAD ---------------------------------------------------------------------
+
+[[app]]
+title = "FreeCAD"
+name = "Wolf3FreeCAD"
+image = "gow/freecad:26.3"
+icon = "icons/freecad.png"
+caps = "elevated"
+moonlight = false
+note = "FreeCAD 26.3 AppImage; host ~/git is mounted at ~/git"
+mounts = [ "/home/p/git:/home/retro/git:rw" ]
+
+# --- 3D printing ------------------------------------------------------------
+
+[[app]]
+title = "Bambu Studio"
+name = "Wolf3Bambu"
+image = "gow/bambustudio:2.9.2"
+icon = "icons/bambu.png"
+# GTK loads some icons through glycin, which spawns a bwrap sandbox. Docker's
+# default seccomp profile blocks the user/mount namespaces bwrap needs, and GTK
+# aborts with a gtkiconhelper assertion. Unconfined (the same preset Steam uses)
+# lets the sandboxed loader run.
+caps = "unconfined"
+moonlight = false
+# Host networking lets Bambu Studio discover printers over SSDP/mDNS on the LAN.
+network = "host"
+note = "Bambu Studio 2.9.2 AppImage; host ~/git is mounted at ~/git"
+mounts = [ "/home/p/git:/home/retro/git:rw" ]

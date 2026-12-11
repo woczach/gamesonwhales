@@ -1,14 +1,24 @@
 #!/usr/bin/env python3
 """
-Generate /etc/wolf/cfg/config.toml from:
-  - base.toml : host settings, paired clients, GStreamer pipelines (rarely edited)
-  - apps.toml : the compact list of apps shown in Moonlight (edited often)
+Generate a Wolf instance's config.toml from:
+  - the installed/live config head : host settings, paired clients, GStreamer
+    pipelines (pairings and the instance uuid survive regeneration)
+  - <instance>/apps.toml            : the compact list of apps shown in
+    Moonlight, plus the Wolf UI "shared" profile used for cooperative lobbies
+
+Three instances share this generator (wolf2/ and wolf3/ contain thin
+wrappers that pass --instance):
+
+    cd wolf   && ./build.py --install --restart            # wolf  = "gry"
+    cd wolf2  && ./build.py --install --restart            # wolf2 = "media"
+    cd wolf3  && ./build.py --install --restart            # wolf3 = "utilities"
 
 Usage:
     ./build.py                      # build ./config.toml and validate it
-    ./build.py --install            # also copy it to /etc/wolf/cfg/config.toml
-    ./build.py --install --restart  # ...and restart the wolf container
+    ./build.py --install            # also copy it to <cfg_dir>/config.toml
+    ./build.py --install --restart  # ...and restart the instance's container
     ./build.py --print              # print the generated config to stdout
+    ./build.py --instance wolf2 ... # operate on another instance
 
 Installing uses a short-lived root container, so it needs no sudo: the
 docker group alone is enough to write the root-owned config file.
@@ -25,15 +35,35 @@ import shutil
 import subprocess
 import sys
 import tomllib
+import uuid
 
 HERE = pathlib.Path(__file__).resolve().parent
-BASE = HERE / "base.toml"
-APPS = HERE / "apps.toml"
-OUT = HERE / "config.toml"
-BACKUPS = HERE / "backups"
+REPO = HERE.parent
 
-WOLF_CFG = "/etc/wolf/cfg/config.toml"
-COMPOSE_FILE = HERE.parent / "docker-compose.yaml"
+INSTANCES = {
+    # Name shown in Moonlight is the instance's hostname.
+    "wolf": {
+        "dir": REPO / "wolf",
+        "cfg_dir": "/etc/wolf/cfg",
+        "service": "wolf",
+        "hostname": "gry",
+    },
+    "wolf2": {
+        "dir": REPO / "wolf2",
+        "cfg_dir": "/etc/wolf2/cfg",
+        "service": "wolf2",
+        "hostname": "media",
+    },
+    "wolf3": {
+        "dir": REPO / "wolf3",
+        "cfg_dir": "/etc/wolf3/cfg",
+        "service": "wolf3",
+        "hostname": "utilities",
+    },
+}
+
+WOLF1_CFG = REPO / "wolf" / "config.toml"
+COMPOSE_FILE = REPO / "docker-compose.yaml"
 
 
 def wolf_image() -> str:
@@ -214,31 +244,60 @@ def strip_vulkan_encoders(text: str) -> str:
     return "".join(out)
 
 
+PAIRED_CLIENTS = re.compile(r"^\[\[paired_clients\]\]$", re.MULTILINE)
 PROFILES_HEADER = re.compile(r"^\[\[profiles\]\]$", re.MULTILINE)
+HOSTNAME_LINE = re.compile(r"^hostname = .*$", re.MULTILINE)
+UUID_LINE = re.compile(r"^uuid = '[0-9a-f-]+'$", re.MULTILINE)
 
 
-def read_head() -> str:
+def read_head(instance: dict) -> str:
     """
-    Return the non-profile part of the config (host settings, paired clients,
-    GStreamer pipelines). Prefer the installed config so clients paired after
-    the last build are not lost; fall back to base.toml.
+    Return the non-profile part of the instance's config (host settings, paired
+    clients, GStreamer pipelines). Prefer the installed config so clients
+    paired after the last build (and the instance uuid) are not lost. New
+    instances seed from wolf1's generated config; wolf1 seeds from base.toml.
+    The instance hostname is always enforced.
     """
-    live = pathlib.Path(WOLF_CFG)
+    hostname = instance["hostname"]
+    live = pathlib.Path(instance["cfg_dir"]) / "config.toml"
+
     if live.exists():
         text = live.read_text()
         match = PROFILES_HEADER.search(text)
         if match:
-            return strip_vulkan_encoders(text[: match.start()].rstrip() + "\n")
-    return strip_vulkan_encoders(BASE.read_text().rstrip() + "\n")
+            text = text[: match.start()].rstrip() + "\n"
+        else:
+            text = text.rstrip() + "\n"
+    else:
+        base = instance["dir"] / "base.toml"
+        if base.exists():
+            text = base.read_text().rstrip() + "\n"
+        else:
+            text = WOLF1_CFG.read_text()
+            # Everything before paired_clients: config_version, hostname, uuid,
+            # gstreamer pipelines. New instances get fresh pairings and a fresh
+            # uuid (Moonlight identifies hosts by uuid).
+            match = PAIRED_CLIENTS.search(text)
+            if not match:
+                raise ValueError("no [[paired_clients]] section found in wolf1 config")
+            text = text[: match.start()].rstrip() + "\n"
+            text = UUID_LINE.sub(f"uuid = '{uuid.uuid4()}'", text, count=1)
+
+    text = strip_vulkan_encoders(text)
+    if not HOSTNAME_LINE.search(text):
+        raise ValueError(f"no hostname line found in {instance['cfg_dir']} head")
+    text = HOSTNAME_LINE.sub(f"hostname = {toml_str(hostname)}", text, count=1)
+    return text
 
 
-def build() -> str:
-    cfg = tomllib.loads(APPS.read_text())
-    base = read_head().rstrip()
+def build(instance: dict) -> str:
+    apps_file = instance["dir"] / "apps.toml"
+    cfg = tomllib.loads(apps_file.read_text())
+    base = read_head(instance).rstrip()
     defaults = cfg.get("defaults", {})
     apps = cfg.get("app", [])
     if not apps:
-        raise ValueError("apps.toml defines no [[app]] blocks")
+        raise ValueError(f"{apps_file.name} defines no [[app]] blocks")
 
     titles = [a.get("title") for a in apps] + ["Test ball"]
     if len(titles) != len(set(titles)):
@@ -246,22 +305,35 @@ def build() -> str:
 
     profile_id = cfg.get("profile_id", "moonlight-profile-id")
     profile_name = cfg.get("profile_name", "")
+    shared_profile_id = cfg.get("shared_profile_id", "")
+    shared_profile_name = cfg.get("shared_profile_name", "")
+
+    def render_profile(pid: str, pname: str, profile_apps: list) -> list[str]:
+        chunks = ["[[profiles]]", f"id = {toml_str(pid)}"]
+        if pname:
+            chunks.append(f"name = {toml_str(pname)}")
+        chunks.append("")
+        for app in profile_apps:
+            chunks.append(render_app(app, defaults))
+        return chunks
 
     chunks = [base, "", "#" + "=" * 77, "# Profiles (generated from apps.toml)", "#" + "=" * 77, ""]
-    chunks += ["[[profiles]]", f"id = {toml_str(profile_id)}"]
-    if profile_name:
-        chunks.append(f"name = {toml_str(profile_name)}")
-    chunks.append("")
+    moonlight_apps = [a for a in apps if a.get("moonlight", True)]
+    if not moonlight_apps:
+        raise ValueError(f"{apps_file.name} defines no Moonlight tiles (all apps have moonlight = false)")
+    chunks += render_profile(profile_id, profile_name, moonlight_apps)
 
-    for app in apps:
-        chunks.append(render_app(app, defaults))
+    shared_apps = [a for a in apps if a.get("shared", True)]
+    if shared_profile_id and shared_apps:
+        chunks += [""] + render_profile(shared_profile_id, shared_profile_name, shared_apps)
+
     if cfg.get("include_test_ball", True):
         chunks.append(render_test_ball())
 
     return "\n".join(chunks).rstrip() + "\n"
 
 
-def validate(text: str, expected_apps: int) -> None:
+def validate(text: str, expected_apps: int, shared_profile_id: str = "", expected_shared_apps: int = 0) -> None:
     data = tomllib.loads(text)
     profiles = data.get("profiles", [])
     moonlight = [p for p in profiles if p.get("id") == "moonlight-profile-id"]
@@ -270,24 +342,33 @@ def validate(text: str, expected_apps: int) -> None:
     got = len(moonlight[0].get("apps", []))
     if got != expected_apps:
         raise ValueError(f"expected {expected_apps} apps in Moonlight profile, got {got}")
-    for app in moonlight[0]["apps"]:
-        runner = app.get("runner", {})
-        if runner.get("type") not in ("docker", "process"):
-            raise ValueError(f'{app.get("title")}: invalid runner')
-        if not app.get("title"):
-            raise ValueError("app without title")
-    if "paired_clients" not in data:
-        raise ValueError("paired_clients missing from base.toml")
+    for profile in profiles:
+        for app in profile.get("apps", []):
+            runner = app.get("runner", {})
+            if runner.get("type") not in ("docker", "process"):
+                raise ValueError(f'{app.get("title")}: invalid runner')
+            if not app.get("title"):
+                raise ValueError("app without title")
+    if shared_profile_id:
+        shared = [p for p in profiles if p.get("id") == shared_profile_id]
+        if len(shared) != 1:
+            raise ValueError(f"expected exactly one {shared_profile_id!r} profile, got {len(shared)}")
+        got_shared = len(shared[0].get("apps", []))
+        if got_shared != expected_shared_apps:
+            raise ValueError(
+                f"expected {expected_shared_apps} apps in {shared_profile_id!r} profile, got {got_shared}"
+            )
     if "gstreamer" not in data:
-        raise ValueError("gstreamer section missing from base.toml")
+        raise ValueError("gstreamer section missing from the config head")
 
 
-def install(text: str) -> None:
-    BACKUPS.mkdir(exist_ok=True)
+def install(text: str, instance: dict) -> None:
+    backups = instance["dir"] / "backups"
+    backups.mkdir(exist_ok=True)
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
-    cfg = pathlib.Path(WOLF_CFG)
+    cfg = pathlib.Path(instance["cfg_dir"]) / "config.toml"
     if cfg.exists():
-        backup = BACKUPS / f"config.toml.{stamp}"
+        backup = backups / f"config.toml.{stamp}"
         shutil.copy2(cfg, backup)
         print(f"backed up installed config -> {backup}")
 
@@ -297,38 +378,48 @@ def install(text: str) -> None:
         [
             "docker", "run", "--rm",
             "--entrypoint", "sh",
-            "-v", "/etc/wolf/cfg:/cfg",
-            "-v", f"{HERE}:/src:ro",
+            "-v", f"{instance['cfg_dir']}:/cfg",
+            "-v", f"{instance['dir']}:/src:ro",
             WOLF_IMAGE,
             "-c", "cp /src/config.toml /cfg/config.toml",
         ],
         check=True,
     )
-    print(f"installed -> {WOLF_CFG}")
+    print(f"installed -> {instance['cfg_dir']}/config.toml")
 
 
-def restart() -> None:
+def restart(instance: dict) -> None:
     subprocess.run(
-        ["docker", "compose", "-f", str(COMPOSE_FILE), "restart", "wolf"],
+        ["docker", "compose", "-f", str(COMPOSE_FILE), "restart", instance["service"]],
         check=True,
     )
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--install", action="store_true", help="copy the result to /etc/wolf/cfg/config.toml")
-    parser.add_argument("--restart", action="store_true", help="restart the wolf container")
-    parser.add_argument("--print", action="store_true", dest="print_config", help="print generated config")
+    parser.add_argument("--instance", choices=sorted(INSTANCES), default="wolf",
+                        help="which Wolf instance to operate on (default: wolf)")
+    parser.add_argument("--install", action="store_true", help="copy the result to <cfg_dir>/config.toml")
+    parser.add_argument("--restart", action="store_true", help="restart the instance's container")
+    parser.add_argument("--print", dest="print_config", action="store_true", help="print generated config")
     args = parser.parse_args()
 
     if args.restart and not args.install:
         parser.error("--restart must be combined with --install")
 
+    instance = INSTANCES[args.instance]
+    apps_file = instance["dir"] / "apps.toml"
+    out = instance["dir"] / "config.toml"
+
     try:
-        text = build()
-        count = len(tomllib.loads(APPS.read_text()).get("app", []))
-        count += 1 if tomllib.loads(APPS.read_text()).get("include_test_ball", True) else 0
-        validate(text, count)
+        cfg = tomllib.loads(apps_file.read_text())
+        text = build(instance)
+        app_list = cfg.get("app", [])
+        count = sum(1 for a in app_list if a.get("moonlight", True))
+        count += 1 if cfg.get("include_test_ball", True) else 0
+        shared_profile_id = cfg.get("shared_profile_id", "")
+        shared_count = sum(1 for a in app_list if a.get("shared", True))
+        validate(text, count, shared_profile_id, shared_count)
     except (ValueError, KeyError, tomllib.TOMLDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
@@ -337,20 +428,22 @@ def main() -> int:
         print(text)
         return 0
 
-    OUT.write_text(text)
+    out.write_text(text)
     data = tomllib.loads(text)
-    apps = data["profiles"][0]["apps"]
-    print(f"built {OUT}")
-    print(f"profile: {data['profiles'][0]['id']}  apps: {len(apps)}")
-    for app in apps:
-        runner = app["runner"]
-        what = runner.get("image") or runner.get("run_cmd")
-        print(f"  - {app['title']:<20} {what}")
+    print(f"built {out}")
+    print(f"hostname: {data['hostname']}  instance: {args.instance}")
+    for profile in data["profiles"]:
+        apps = profile["apps"]
+        print(f"profile: {profile['id']}  apps: {len(apps)}")
+        for app in apps:
+            runner = app["runner"]
+            what = runner.get("image") or runner.get("run_cmd")
+            print(f"  - {app['title']:<20} {what}")
 
     if args.install:
-        install(text)
+        install(text, instance)
     if args.restart:
-        restart()
+        restart(instance)
     return 0
 
 

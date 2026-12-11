@@ -1,0 +1,91 @@
+# =============================================================================
+# Apps for the wolf2 instance — Moonlight host "media" (VLC, YouTube, Firefox).
+#
+# This is the only file you normally edit. After a change run:
+#     ./build.py --install --restart
+#
+# Each [[app]] block becomes one tile in Moonlight (unless moonlight = false)
+# and one app in the Wolf UI profile below (unless shared = false).
+# Fields:
+#   title      required, shown in Moonlight. Also names the app's home folder,
+#              so renaming it gives that app a fresh home (don't do it casually).
+#   image      required, docker image
+#   name       required, docker container name prefix (must be unique ACROSS
+#              all wolf instances — they share the docker socket)
+#   icon       icon URL or path (https://..., or relative to the instance's
+#              state folder /etc/wolf2)
+#   caps       "minimal" | "elevated" | "unconfined"  (see build.py CAPS)
+#   nofile     optional, open-file limit (needs caps = "unconfined")
+#   env_extra  optional, extra environment variables
+#   mounts     optional, extra docker mounts
+#   network    optional, docker network mode (e.g. "host" for LAN discovery)
+#   moonlight  optional, false keeps the app out of the Moonlight tile list
+#   shared     optional, false keeps the app out of the Wolf UI profile
+#   note       optional, comment emitted above the app in config.toml
+# =============================================================================
+
+profile_id = "moonlight-profile-id"
+profile_name = ""            # not shown in Moonlight, can be left empty
+include_test_ball = false    # no diagnostic "Test ball" tile
+
+# Second profile, shown inside Wolf UI (the only Moonlight tile). Apps launched
+# from Wolf UI run privately with "Start", or as a multi-user lobby with
+# "Coop": the lobby keeps running after clients leave, so any client can open
+# Wolf UI and join the same running session.
+shared_profile_id = "user"
+shared_profile_name = "Shared"
+
+[defaults]
+start_virtual_compositor = true
+startup_delay = 0
+env = [
+    "RUN_SWAY=1",
+    "GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia*",
+]
+
+# --- Launcher ----------------------------------------------------------------
+
+# Wolf UI is the launcher/lobby browser. It is the only Moonlight tile:
+# everything else is started from inside Wolf UI (Start = private,
+# Coop = shared lobby that any client can join).
+[[app]]
+title = "Wolf UI"
+name = "Wolf2UI"
+image = "gow/wolf-ui:main"
+icon = "https://raw.githubusercontent.com/games-on-whales/wolf-ui/refs/heads/main/src/Icons/wolf_ui_icon.png"
+caps = "elevated"
+env_extra = [ "WOLF_SOCKET_PATH=/var/run/wolf/wolf.sock", "WOLF_UI_AUTOUPDATE=False", "LOGLEVEL=INFO" ]
+mounts = [ "/var/run/wolf/wolf.sock:/var/run/wolf/wolf.sock" ]
+# Moonlight tile only; don't offer Wolf UI from inside Wolf UI.
+shared = false
+note = "Launcher & lobby browser; start apps with Coop so any client can join"
+
+# --- Media -------------------------------------------------------------------
+
+[[app]]
+title = "VLC"
+name = "Wolf2VLC"
+image = "gow/vlc:3.0.24"
+icon = "icons/vlc.png"
+caps = "minimal"
+moonlight = false
+note = "VLC media player; host ~/remote is mounted read-only at ~/remote"
+mounts = [ "/home/p/remote:/home/retro/remote:ro" ]
+
+[[app]]
+title = "YouTube"
+name = "Wolf2YouTube"
+image = "ghcr.io/games-on-whales/youtube:fedora"
+icon = "https://raw.githubusercontent.com/FreeTubeApp/FreeTube/development/_icons/iconColor.png"
+caps = "minimal"
+moonlight = false
+note = "YouTube via FreeTube (games-on-whales image)"
+
+[[app]]
+title = "Firefox"
+name = "Wolf2Firefox"
+image = "ghcr.io/games-on-whales/firefox:fedora"
+icon = "https://games-on-whales.github.io/wildlife/apps/firefox/assets/icon.png"
+caps = "minimal"
+moonlight = false
+env_extra = [ "MOZ_ENABLE_WAYLAND=1" ]
