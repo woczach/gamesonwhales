@@ -44,6 +44,12 @@ services:
       - /dev/:/dev/:rw
       - /run/udev:/run/udev:rw
       - nvidia-driver-vol:/usr/nvidia:rw
+      # The shared Steam home (/etc/wolf/profile-data/user/WolfSteam) is a
+      # symlink to steam-home's data dir. Mount the volume at the same path
+      # inside Wolf so the symlink resolves here too — otherwise Wolf cannot
+      # create the lobby's state dir (dangling symlink, "Lobby setup timed
+      # out") and the fake-udev scratch would land outside the volume.
+      - steam-home:/var/lib/docker/volumes/steam-home/_data:rw
     devices:
       - /dev/dri
       - /dev/uinput
