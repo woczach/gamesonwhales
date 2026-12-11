@@ -1,5 +1,5 @@
 config_version = 8
-hostname = 'Wolf2'
+hostname = "media"
 uuid = 'f9d76d91-4699-4d97-aef6-46453f9b9cac'
 
 [gstreamer.audio]
@@ -190,10 +190,57 @@ bg1Fx37QR5PKePESqDZdME34msH+Lf4fKEE/ijGDE9BxJ7A=
     run_uid = 1000
     v_scroll_acceleration = 1.0
 
-# VLC media player; host ~/remote is mounted read-only at ~/remote
+#=============================================================================
+# Profiles (generated from apps.toml)
+#=============================================================================
+
 [[profiles]]
 id = "moonlight-profile-id"
 
+# Launcher & lobby browser; start apps with Coop so any client can join
+[[profiles.apps]]
+title = "Wolf UI"
+icon_png_path = "https://raw.githubusercontent.com/games-on-whales/wolf-ui/refs/heads/main/src/Icons/wolf_ui_icon.png"
+start_virtual_compositor = true
+
+[profiles.apps.runner]
+type = "docker"
+name = "Wolf2UI"
+image = "gow/wolf-ui:main"
+devices = []
+ports = []
+mounts = [ "/var/run/wolf/wolf.sock:/var/run/wolf/wolf.sock" ]
+env = [
+    "RUN_SWAY=1",
+    "GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia*",
+    "WOLF_SOCKET_PATH=/var/run/wolf/wolf.sock",
+    "WOLF_UI_AUTOUPDATE=False",
+    "LOGLEVEL=INFO",
+]
+base_create_json = '''{
+  "HostConfig": {
+    "IpcMode": "host",
+    "Privileged": false,
+    "CapAdd": [
+      "NET_RAW",
+      "MKNOD",
+      "NET_ADMIN",
+      "SYS_ADMIN",
+      "SYS_NICE"
+    ],
+    "DeviceCgroupRules": [
+      "c 13:* rmw",
+      "c 244:* rmw"
+    ]
+  }
+}'''
+
+
+[[profiles]]
+id = "user"
+name = "Shared"
+
+# VLC media player; host ~/remote is mounted read-only at ~/remote
 [[profiles.apps]]
 title = "VLC"
 icon_png_path = "icons/vlc.png"
@@ -207,6 +254,69 @@ devices = []
 ports = []
 mounts = [ "/home/p/remote:/home/retro/remote:ro" ]
 env = [ "RUN_SWAY=1", "GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia*" ]
+base_create_json = '''{
+  "HostConfig": {
+    "IpcMode": "host",
+    "Privileged": false,
+    "CapAdd": [
+      "NET_RAW",
+      "MKNOD",
+      "NET_ADMIN"
+    ],
+    "DeviceCgroupRules": [
+      "c 13:* rmw",
+      "c 244:* rmw"
+    ]
+  }
+}'''
+
+# YouTube via FreeTube (games-on-whales image)
+[[profiles.apps]]
+title = "YouTube"
+icon_png_path = "https://raw.githubusercontent.com/FreeTubeApp/FreeTube/development/_icons/iconColor.png"
+start_virtual_compositor = true
+
+[profiles.apps.runner]
+type = "docker"
+name = "Wolf2YouTube"
+image = "ghcr.io/games-on-whales/youtube:fedora"
+devices = []
+ports = []
+mounts = []
+env = [ "RUN_SWAY=1", "GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia*" ]
+base_create_json = '''{
+  "HostConfig": {
+    "IpcMode": "host",
+    "Privileged": false,
+    "CapAdd": [
+      "NET_RAW",
+      "MKNOD",
+      "NET_ADMIN"
+    ],
+    "DeviceCgroupRules": [
+      "c 13:* rmw",
+      "c 244:* rmw"
+    ]
+  }
+}'''
+
+[[profiles.apps]]
+title = "Firefox"
+icon_png_path = "https://games-on-whales.github.io/wildlife/apps/firefox/assets/icon.png"
+start_virtual_compositor = true
+
+[profiles.apps.runner]
+type = "docker"
+name = "Wolf2Firefox"
+image = "ghcr.io/games-on-whales/firefox:fedora"
+devices = []
+ports = []
+mounts = []
+env = [
+    "RUN_SWAY=1",
+    "GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia*",
+    "MOZ_ENABLE_WAYLAND=1",
+]
 base_create_json = '''{
   "HostConfig": {
     "IpcMode": "host",

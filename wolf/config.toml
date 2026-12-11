@@ -1,5 +1,5 @@
 config_version = 8
-hostname = 'Wolf'
+hostname = "gry"
 uuid = 'fd916aea-250e-4caa-b5f0-5d46bf03fd3a'
 
 [gstreamer.audio]
@@ -292,8 +292,67 @@ bg1Fx37QR5PKePESqDZdME34msH+Lf4fKEE/ijGDE9BxJ7A=
 # Profiles (generated from apps.toml)
 #=============================================================================
 
+#=============================================================================
+# Profiles (generated from apps.toml)
+#=============================================================================
+
+#=============================================================================
+# Profiles (generated from apps.toml)
+#=============================================================================
+
+#=============================================================================
+# Profiles (generated from apps.toml)
+#=============================================================================
+
+#=============================================================================
+# Profiles (generated from apps.toml)
+#=============================================================================
+
 [[profiles]]
 id = "moonlight-profile-id"
+
+# Launcher & lobby browser; start apps with Coop so any client can join
+[[profiles.apps]]
+title = "Wolf UI"
+icon_png_path = "https://raw.githubusercontent.com/games-on-whales/wolf-ui/refs/heads/main/src/Icons/wolf_ui_icon.png"
+start_virtual_compositor = true
+
+[profiles.apps.runner]
+type = "docker"
+name = "WolfUI"
+image = "gow/wolf-ui:main"
+devices = []
+ports = []
+mounts = [ "/var/run/wolf/wolf.sock:/var/run/wolf/wolf.sock" ]
+env = [
+    "RUN_SWAY=1",
+    "GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia*",
+    "WOLF_SOCKET_PATH=/var/run/wolf/wolf.sock",
+    "WOLF_UI_AUTOUPDATE=False",
+    "LOGLEVEL=INFO",
+]
+base_create_json = '''{
+  "HostConfig": {
+    "IpcMode": "host",
+    "Privileged": false,
+    "CapAdd": [
+      "NET_RAW",
+      "MKNOD",
+      "NET_ADMIN",
+      "SYS_ADMIN",
+      "SYS_NICE"
+    ],
+    "DeviceCgroupRules": [
+      "c 13:* rmw",
+      "c 244:* rmw"
+    ]
+  }
+}'''
+
+
+[[profiles]]
+id = "user"
+name = "Shared"
 
 [[profiles.apps]]
 title = "Steam"
@@ -303,7 +362,7 @@ start_virtual_compositor = true
 [profiles.apps.runner]
 type = "docker"
 name = "WolfSteam"
-image = "ghcr.io/games-on-whales/steam:fedora"
+image = "gow/steam:fedora"
 devices = []
 ports = []
 mounts = [ "steam-library:/home/retro/.local/share/Steam/steamapps:rw" ]
@@ -343,138 +402,5 @@ base_create_json = '''{
         "Soft": 10240
       }
     ]
-  }
-}'''
-
-[[profiles.apps]]
-title = "Firefox"
-icon_png_path = "https://games-on-whales.github.io/wildlife/apps/firefox/assets/icon.png"
-start_virtual_compositor = true
-
-[profiles.apps.runner]
-type = "docker"
-name = "WolfFirefox"
-image = "ghcr.io/games-on-whales/firefox:fedora"
-devices = []
-ports = []
-mounts = []
-env = [
-    "RUN_SWAY=1",
-    "GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia*",
-    "MOZ_ENABLE_WAYLAND=1",
-]
-base_create_json = '''{
-  "HostConfig": {
-    "IpcMode": "host",
-    "Privileged": false,
-    "CapAdd": [
-      "NET_RAW",
-      "MKNOD",
-      "NET_ADMIN"
-    ],
-    "DeviceCgroupRules": [
-      "c 13:* rmw",
-      "c 244:* rmw"
-    ]
-  }
-}'''
-
-# VLC media player; host ~/remote is mounted read-only at ~/remote
-[[profiles.apps]]
-title = "VLC"
-icon_png_path = "icons/vlc.png"
-start_virtual_compositor = true
-
-[profiles.apps.runner]
-type = "docker"
-name = "WolfVLC"
-image = "gow/vlc:3.0.24"
-devices = []
-ports = []
-mounts = [ "/home/p/remote:/home/retro/remote:ro" ]
-env = [ "RUN_SWAY=1", "GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia*" ]
-base_create_json = '''{
-  "HostConfig": {
-    "IpcMode": "host",
-    "Privileged": false,
-    "CapAdd": [
-      "NET_RAW",
-      "MKNOD",
-      "NET_ADMIN"
-    ],
-    "DeviceCgroupRules": [
-      "c 13:* rmw",
-      "c 244:* rmw"
-    ]
-  }
-}'''
-
-# FreeCAD 26.3 AppImage; host ~/git is mounted at ~/git
-[[profiles.apps]]
-title = "FreeCAD"
-icon_png_path = "icons/freecad.png"
-start_virtual_compositor = true
-
-[profiles.apps.runner]
-type = "docker"
-name = "WolfFreeCAD"
-image = "gow/freecad:26.3"
-devices = []
-ports = []
-mounts = [ "/home/p/git:/home/retro/git:rw" ]
-env = [ "RUN_SWAY=1", "GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia*" ]
-base_create_json = '''{
-  "HostConfig": {
-    "IpcMode": "host",
-    "Privileged": false,
-    "CapAdd": [
-      "NET_RAW",
-      "MKNOD",
-      "NET_ADMIN",
-      "SYS_ADMIN",
-      "SYS_NICE"
-    ],
-    "DeviceCgroupRules": [
-      "c 13:* rmw",
-      "c 244:* rmw"
-    ]
-  }
-}'''
-
-# Bambu Studio 2.9.2 AppImage; host ~/git is mounted at ~/git
-[[profiles.apps]]
-title = "Bambu Studio"
-icon_png_path = "icons/bambu.png"
-start_virtual_compositor = true
-
-[profiles.apps.runner]
-type = "docker"
-name = "WolfBambu"
-image = "gow/bambustudio:2.9.2"
-devices = []
-ports = []
-mounts = [ "/home/p/git:/home/retro/git:rw" ]
-env = [ "RUN_SWAY=1", "GOW_REQUIRED_DEVICES=/dev/input/* /dev/dri/* /dev/nvidia*" ]
-base_create_json = '''{
-  "HostConfig": {
-    "IpcMode": "host",
-    "Privileged": false,
-    "CapAdd": [
-      "SYS_ADMIN",
-      "SYS_NICE",
-      "SYS_PTRACE",
-      "NET_RAW",
-      "MKNOD",
-      "NET_ADMIN"
-    ],
-    "DeviceCgroupRules": [
-      "c 13:* rmw",
-      "c 244:* rmw"
-    ],
-    "SecurityOpt": [
-      "seccomp=unconfined",
-      "apparmor=unconfined"
-    ],
-    "NetworkMode": "host"
   }
 }'''

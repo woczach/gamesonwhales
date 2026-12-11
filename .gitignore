@@ -8,3 +8,5 @@
 # Python
 __pycache__/
 *.py[cod]
+/wolf2/backups/
+/wolf3/backups/
